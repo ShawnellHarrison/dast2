@@ -12,24 +12,48 @@ import Link from 'next/link';
 import MasterCalendar from "@/components/MasterCalendar";
 import { format } from "date-fns";
 
-export default function Page() {
-  const [quests, setQuests] = useState<Quest[]>(() => {
-    const today = format(new Date(), 'yyyy-MM-dd');
-    return [{ id: 1, title: "Read a chapter of a book", xp: 25, category: "Learn", date: today, completed: false }];
-  });
+const QUESTS_STORAGE_KEY = 'dasterdly-quests';
 
+export default function Page() {
+  const [quests, setQuests] = useState<Quest[]>([]);
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [currentDate, setCurrentDate] = useState(new Date());
 
+  // Load quests from localStorage on initial render
   useEffect(() => {
-    // This is a good place to load quests from a DB in the future
+    try {
+      const savedQuests = localStorage.getItem(QUESTS_STORAGE_KEY);
+      if (savedQuests) {
+        const parsedQuests = JSON.parse(savedQuests);
+        if (Array.isArray(parsedQuests)) {
+          setQuests(parsedQuests);
+        }
+      } else {
+        // Start with a default quest if none are saved
+        const today = format(new Date(), 'yyyy-MM-dd');
+        setQuests([{ id: 1, title: "Read a chapter of a book", xp: 25, category: "Learn", date: today, completed: false }]);
+      }
+    } catch (error) {
+      console.error('Failed to load quests from localStorage', error);
+       const today = format(new Date(), 'yyyy-MM-dd');
+       setQuests([{ id: 1, title: "Read a chapter of a book", xp: 25, category: "Learn", date: today, completed: false }]);
+    }
   }, []);
+
+  // Save quests to localStorage whenever they change
+  useEffect(() => {
+    try {
+      localStorage.setItem(QUESTS_STORAGE_KEY, JSON.stringify(quests));
+    } catch (error) {
+      console.error('Failed to save quests to localStorage', error);
+    }
+  }, [quests]);
   
   const formattedDate = format(currentDate, 'eeee, MMMM d');
   const shortDate = format(currentDate, 'd EEE');
 
   async function addQuest(text: string) {
-    const today = format(new Date(), 'yyyy-MM-dd');
+    const today = format(currentDate, 'yyyy-MM-dd');
     const newQuestId = Date.now();
     const newQuest: Quest = { id: newQuestId, title: text, xp: 25, category: "...", date: today, completed: false };
     
@@ -64,7 +88,7 @@ export default function Page() {
 
   async function handleSuggestQuests() {
     setIsSuggesting(true);
-    const today = format(new Date(), 'yyyy-MM-dd');
+    const today = format(currentDate, 'yyyy-MM-dd');
     try {
       const input: SuggestDailyQuestsInput = {
         pastProgress: "User has completed some basic quests and is on a 7-day streak.",
@@ -72,7 +96,7 @@ export default function Page() {
         questCategories: ["Learn", "Fitness", "Social", "Creative", "Chores"]
       };
       const suggestedQuests: SuggestDailyQuestsOutput = await suggestDailyQuests(input);
-      const newQuests: Quest[] = suggestedQuests.map(q => ({ ...q, id: Math.random() * 1000000, date: today, completed: false }));
+      const newQuests: Quest[] = suggestedQuests.map((q, i) => ({ ...q, id: Date.now() + i, date: today, completed: false }));
       setQuests(prevQuests => [...newQuests, ...prevQuests]);
     } catch (error) {
       console.error("Failed to suggest quests:", error);

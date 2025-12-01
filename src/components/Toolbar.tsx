@@ -21,9 +21,6 @@ export default function Toolbar({ onSuggest, isSuggesting }: { onSuggest: () => 
 
         <div className="relative icon-bubble">
           <ShoppingCart className="w-7 h-7" />
-          <div className="absolute -top-1 -right-1 bg-red-500 w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center border-2 border-white/50">
-            8
-          </div>
         </div>
         
         <Link href="/writing">
