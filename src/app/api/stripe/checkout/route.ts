@@ -9,17 +9,11 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { priceId, email } = body;
+    const { priceId, email, uid } = body;
 
-    if (!priceId || !email) {
-        return NextResponse.json({ error: "Missing priceId or email" }, { status: 400 });
+    if (!priceId || !email || !uid) {
+        return NextResponse.json({ error: "Missing priceId, email, or uid" }, { status: 400 });
     }
-
-    // In a real application, you'd want to associate the Stripe customer
-    // with a user ID from your authentication system.
-    // For now, we'll proceed without it.
-    // const { userId } = auth();
-    // if (!userId) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
 
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
@@ -28,7 +22,7 @@ export async function POST(req: Request) {
       line_items: [{ price: priceId, quantity: 1 }],
       subscription_data: {
         trial_period_days: Number(process.env.STRIPE_TRIAL_DAYS),
-        // metadata: { userId }, // Add this back when you have auth
+        metadata: { uid },
       },
       success_url: `${process.env.NEXT_PUBLIC_URL}/`, // Redirect to home on success for now
       cancel_url: `${process.env.NEXT_PUBLIC_URL}/pro`,

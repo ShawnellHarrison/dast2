@@ -67,6 +67,7 @@ export default function ProPage() {
         body: JSON.stringify({
           priceId: priceId,
           email: user.email,
+          uid: user.uid,
         }),
       });
 
