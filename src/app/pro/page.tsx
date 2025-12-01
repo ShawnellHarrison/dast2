@@ -7,6 +7,7 @@ import { ChevronLeft, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { loadStripe } from '@stripe/stripe-js';
 import { useUser } from '@/firebase';
+import { useSubscription } from '@/hooks/use-subscription';
 
 // It's best to load Stripe outside of a component's render to avoid
 // recreating the Stripe object on every render.
@@ -49,6 +50,7 @@ export default function ProPage() {
   const [selectedTier, setSelectedTier] = useState('Yearly');
   const [isLoading, setIsLoading] = useState(false);
   const { user } = useUser();
+  const { isPro, isLoading: isSubscriptionLoading } = useSubscription();
 
   const handleSubscription = async (priceId: string) => {
     if (!user || !user.email) {
@@ -142,15 +144,16 @@ export default function ProPage() {
 
             <Button
               onClick={() => handleSubscription(tier.priceId)}
-              disabled={isLoading || !user}
+              disabled={isLoading || !user || isPro || isSubscriptionLoading}
               className={cn(
                 "w-full text-lg py-6 rounded-xl transition-all",
                 selectedTier === tier.name
                   ? 'bg-pink-500 hover:bg-pink-600'
-                  : 'bg-white/20 hover:bg-white/30'
+                  : 'bg-white/20 hover:bg-white/30',
+                isPro && 'bg-gray-500 hover:bg-gray-500 cursor-not-allowed'
               )}
             >
-              {isLoading ? 'Processing...' : tier.cta}
+              {isSubscriptionLoading ? 'Loading...' : isPro ? 'You are already a Pro!' : isLoading ? 'Processing...' : tier.cta}
             </Button>
           </div>
         ))}
