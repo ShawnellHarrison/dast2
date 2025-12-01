@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -6,7 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { useUser } from '@/firebase';
-import { useSubscription } from '@/hooks/use-subscription';
+import { useUserStatus } from '@/hooks/use-subscription';
 
 
 type NotePage = {
@@ -36,7 +37,7 @@ export default function WritingPage() {
   const [pages, setPages] = useState<NotePage[]>([]);
   const [activePageIndex, setActivePageIndex] = useState(0);
   const { user, isUserLoading } = useUser();
-  const { isPro, trialActive, isLoading: isSubscriptionLoading } = useSubscription();
+  const { isPro, trialActive, isLoading: isSubscriptionLoading } = useUserStatus();
 
   // Load pages from localStorage on initial render
   useEffect(() => {

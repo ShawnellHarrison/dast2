@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo } from 'react';
@@ -6,10 +7,10 @@ import { useDoc, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import type { User as DasterdlyUser } from '@/types/user';
 
 /**
- * A hook to get the real-time subscription status of the current user.
- * @returns An object with the user's subscription status.
+ * A hook to get the real-time status of the current user, including subscription and game stats.
+ * @returns An object with the user's status.
  */
-export function useSubscription() {
+export function useUserStatus() {
   const { user } = useUser();
   const firestore = useFirestore();
 
@@ -18,7 +19,7 @@ export function useSubscription() {
     return doc(firestore, 'users', user.uid);
   }, [firestore, user]);
 
-  const { data: userData } = useDoc<DasterdlyUser>(userDocRef);
+  const { data: userData, isLoading: isUserDocLoading } = useDoc<DasterdlyUser>(userDocRef);
 
   const status = useMemo(() => {
     if (!userData) {
@@ -27,6 +28,8 @@ export function useSubscription() {
         trialActive: false,
         trialEnds: null,
         isLoading: true,
+        level: 1,
+        experiencePoints: 0,
       };
     }
 
@@ -39,6 +42,8 @@ export function useSubscription() {
       trialActive: trialActive && !userData.isPro,
       trialEnds: trialEndsDate,
       isLoading: false,
+      level: userData.level,
+      experiencePoints: userData.experiencePoints,
     };
   }, [userData]);
 

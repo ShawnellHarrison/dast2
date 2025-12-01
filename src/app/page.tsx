@@ -44,6 +44,23 @@ export default function Page() {
   
   const { data: userData, isLoading: isUserDataLoading } = useDoc<DasterdlyUser>(userDocRef);
 
+  // Leveling logic
+  useEffect(() => {
+    if (!userData || !userDocRef) return;
+  
+    const xpForNextLevel = userData.level * 300;
+    if (userData.experiencePoints >= xpForNextLevel) {
+      const newLevel = userData.level + 1;
+      const remainingXp = userData.experiencePoints - xpForNextLevel;
+      updateDocumentNonBlocking(userDocRef, {
+        level: newLevel,
+        experiencePoints: remainingXp
+      });
+      // You could add a toast notification here to celebrate the level up!
+    }
+  }, [userData, userDocRef]);
+
+
   // Sign in user anonymously if not logged in
   useEffect(() => {
     if (!isUserLoading && !user && auth) {

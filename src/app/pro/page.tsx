@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -7,7 +8,7 @@ import { ChevronLeft, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { loadStripe } from '@stripe/stripe-js';
 import { useUser } from '@/firebase';
-import { useSubscription } from '@/hooks/use-subscription';
+import { useUserStatus } from '@/hooks/use-subscription';
 
 // It's best to load Stripe outside of a component's render to avoid
 // recreating the Stripe object on every render.
@@ -50,7 +51,7 @@ export default function ProPage() {
   const [selectedTier, setSelectedTier] = useState('Yearly');
   const [isLoading, setIsLoading] = useState(false);
   const { user } = useUser();
-  const { isPro, isLoading: isSubscriptionLoading } = useSubscription();
+  const { isPro, isLoading: isSubscriptionLoading } = useUserStatus();
 
   const handleSubscription = async (priceId: string) => {
     if (!user || !user.email) {
