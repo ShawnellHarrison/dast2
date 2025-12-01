@@ -236,7 +236,7 @@ export default function Page() {
         </div>
 
         <QuestInput onAdd={addQuest} />
-        <StatCards />
+        <StatCards user={userData} />
 
         <div className="flex justify-center items-center gap-4 text-lg font-semibold mb-4">
           <div onClick={() => handleDateChange('prev')} className="glass w-10 h-10 flex justify-center items-center cursor-pointer hover:bg-white/20 transition-colors"><ChevronLeft /></div>
