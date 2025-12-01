@@ -11,7 +11,8 @@ import { isFoodItem } from "@/ai/flows/is-food-item";
 import { Brain, ChevronLeft, ChevronRight } from "lucide-react";
 import MasterCalendar from "@/components/MasterCalendar";
 import { format } from "date-fns";
-import { useAuth, useUser, useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking, initiateAnonymousSignIn } from "@/firebase";
+import { useAuth, useUser, useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase";
+import { initiateAnonymousSignIn } from "@/firebase/non-blocking-login";
 import { collection, query, orderBy, doc, where } from "firebase/firestore";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 
@@ -36,7 +37,7 @@ export default function Page() {
 
   // Sign in user anonymously if not logged in
   useEffect(() => {
-    if (!isUserLoading && !user) {
+    if (!isUserLoading && !user && auth) {
       initiateAnonymousSignIn(auth);
     }
   }, [isUserLoading, user, auth]);
@@ -84,31 +85,32 @@ export default function Page() {
       // Continue to add as a regular quest if AI fails
     }
 
-    if (!questsCollectionRef) return;
+    if (!questsCollectionRef || !user) return;
     const today = format(currentDate, 'yyyy-MM-dd');
-    const newQuest: Omit<Quest, 'id'> = { 
+    const newQuest: Omit<Quest, 'id' | 'createdAt'> = { 
       title: text, 
       xp: 25, 
       category: "...", 
       date: today, 
       completed: false,
-      createdAt: new Date(),
-      userId: user!.uid
+      userId: user.uid
     };
     
-    const newDocRef = await addDocumentNonBlocking(questsCollectionRef, newQuest);
+    const newDocRef = await addDocumentNonBlocking(questsCollectionRef, { ...newQuest, createdAt: new Date() });
+    
+    if(!newDocRef) return;
     const newQuestId = newDocRef.id;
 
     try {
       const { category } = await categorizeQuest({ title: text });
       if (firestore) {
-         const questDocToUpdate = doc(firestore, 'users', user!.uid, 'quests', newQuestId);
+         const questDocToUpdate = doc(firestore, 'users', user.uid, 'quests', newQuestId);
          updateDocumentNonBlocking(questDocToUpdate, { category });
       }
     } catch (error) {
       console.error("Failed to categorize quest:", error);
        if (firestore) {
-         const questDocToUpdate = doc(firestore, 'users', user!.uid, 'quests', newQuestId);
+         const questDocToUpdate = doc(firestore, 'users', user.uid, 'quests', newQuestId);
          updateDocumentNonBlocking(questDocToUpdate, { category: 'General' });
       }
     }
@@ -137,7 +139,7 @@ export default function Page() {
   }
 
   async function handleSuggestQuests() {
-    if (!questsCollectionRef) return;
+    if (!questsCollectionRef || !user) return;
     setIsSuggesting(true);
     const today = format(currentDate, 'yyyy-MM-dd');
     try {
@@ -149,14 +151,13 @@ export default function Page() {
       const suggestedQuests: SuggestDailyQuestsOutput = await suggestDailyQuests(input);
       
       for(const q of suggestedQuests) {
-          const newQuest: Omit<Quest, 'id'> = {
+          const newQuest: Omit<Quest, 'id' | 'createdAt'> = {
             ...q,
             date: today, 
             completed: false,
-            createdAt: new Date(),
-            userId: user!.uid
+            userId: user.uid
           }
-          await addDocumentNonBlocking(questsCollectionRef, newQuest);
+          await addDocumentNonBlocking(questsCollectionRef, { ...newQuest, createdAt: new Date() });
       }
       
     } catch (error) {

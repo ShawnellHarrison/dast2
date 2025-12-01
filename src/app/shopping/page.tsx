@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { ChevronLeft, Plus, Trash2, Sparkles, ShoppingBag } from 'lucide-react';
+import { ChevronLeft, Plus, Trash2, Sparkles, ShoppingBag, Check } from 'lucide-react';
 import { categorizeShoppingItem } from '@/ai/flows/categorize-shopping-item';
 
 type ShoppingItem = {
