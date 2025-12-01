@@ -14,7 +14,7 @@ import MasterCalendar from "@/components/MasterCalendar";
 import { format } from "date-fns";
 import { useAuth, useUser, useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking, setDocumentNonBlocking, useDoc } from "@/firebase";
 import { initiateAnonymousSignIn } from "@/firebase/non-blocking-login";
-import { collection, query, orderBy, doc, where } from "firebase/firestore";
+import { collection, query, orderBy, doc, where, increment } from "firebase/firestore";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import type { User as DasterdlyUser } from "@/types/user";
 
@@ -148,9 +148,19 @@ export default function Page() {
   }
   
   function updateQuest(id: any, newQuestData: Partial<Quest>) {
-     if (!firestore || !user) return;
+     if (!firestore || !user || !userDocRef) return;
      const questDocRef = doc(firestore, 'users', user.uid, 'quests', id);
      updateDocumentNonBlocking(questDocRef, newQuestData);
+
+     // If quest is being marked as complete, update user XP
+     if (newQuestData.completed) {
+        const quest = quests?.find(q => q.id === id);
+        if (quest) {
+            updateDocumentNonBlocking(userDocRef, {
+                experiencePoints: increment(quest.xp)
+            });
+        }
+     }
   }
 
   function handleDateChange(direction: 'prev' | 'next') {
