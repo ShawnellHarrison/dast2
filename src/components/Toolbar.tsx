@@ -32,9 +32,11 @@ export default function Toolbar({ onSuggest, isSuggesting }: { onSuggest: () => 
           </div>
         </Link>
 
-        <div className="icon-bubble bg-gradient-to-br from-yellow-400 to-orange-500">
-          <Star className="w-7 h-7" />
-        </div>
+        <Link href="/pro">
+            <div className="icon-bubble bg-gradient-to-br from-yellow-400 to-orange-500">
+                <Star className="w-7 h-7" />
+            </div>
+        </Link>
       </div>
     </div>
   );
