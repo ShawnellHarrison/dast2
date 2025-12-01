@@ -39,6 +39,10 @@
             "type": "string",
             "format": "date-time",
             "description": "The timestamp when the quest was created."
+        },
+        "details": {
+          "type": "string",
+          "description": "Optional detailed description or notes for the quest."
         }
       },
       "required": [
