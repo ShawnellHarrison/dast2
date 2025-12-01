@@ -1,39 +1,89 @@
-import { Check, Trash2 } from "lucide-react";
+import { Check, Trash2, Calendar as CalendarIcon } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
 
 export type Quest = {
   id: any;
   title: string;
   xp: number;
   category: string;
+  date: string; // YYYY-MM-DD
 };
 
-export default function QuestList({ quests, onDelete }: { quests: Quest[], onDelete: (id: any) => void }) {
+export default function QuestList({
+  quests,
+  onDelete,
+  onUpdateQuest,
+}: {
+  quests: Quest[];
+  onDelete: (id: any) => void;
+  onUpdateQuest: (id: any, newQuest: Partial<Quest>) => void;
+}) {
   return (
     <div className="space-y-4">
       {quests.map((q) => (
-        <div key={q.id} className="glass p-5 flex justify-between items-center group">
-
+        <div
+          key={q.id}
+          className="glass p-5 flex justify-between items-center group"
+        >
           <div>
             <div className="flex gap-2 items-center">
               <div className="xp-badge">+{q.xp} XP</div>
               <span className="text-blue-300 text-sm">{q.category}</span>
             </div>
             <p className="mt-2 text-lg">{q.title}</p>
+            <div className="flex items-center text-sm text-white/70 mt-1">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant={'ghost'}
+                    className={cn(
+                      'w-[240px] justify-start text-left font-normal hover:bg-white/10 p-1 h-auto',
+                      !q.date && 'text-muted-foreground'
+                    )}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {q.date ? format(new Date(q.date), 'PPP') : <span>Pick a date</span>}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={new Date(q.date)}
+                    onSelect={(date) =>
+                      onUpdateQuest(q.id, {
+                        date: date ? format(date, 'yyyy-MM-dd') : '',
+                      })
+                    }
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <button 
+            <button
               onClick={() => onDelete(q.id)}
-              className="w-12 h-12 bg-red-500/70 rounded-full flex items-center justify-center border-2 border-red-300/50 hover:bg-red-500 transition-all active:scale-95 opacity-0 group-hover:opacity-100" 
+              className="w-12 h-12 bg-red-500/70 rounded-full flex items-center justify-center border-2 border-red-300/50 hover:bg-red-500 transition-all active:scale-95 opacity-0 group-hover:opacity-100"
               aria-label={`Delete quest: ${q.title}`}
             >
               <Trash2 className="w-6 h-6" />
             </button>
-            <button className="w-12 h-12 bg-green-500/80 rounded-full flex items-center justify-center border-2 border-green-300/50 hover:bg-green-500 transition-all active:scale-95" aria-label={`Complete quest: ${q.title}`}>
+            <button
+              className="w-12 h-12 bg-green-500/80 rounded-full flex items-center justify-center border-2 border-green-300/50 hover:bg-green-500 transition-all active:scale-95"
+              aria-label={`Complete quest: ${q.title}`}
+            >
               <Check className="w-7 h-7" />
             </button>
           </div>
-
         </div>
       ))}
     </div>

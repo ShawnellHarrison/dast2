@@ -6,35 +6,53 @@ import QuestInput from "@/components/QuestInput";
 import QuestList, { type Quest } from "@/components/QuestList";
 import StatCards from "@/components/StatCards";
 import { suggestDailyQuests, type SuggestDailyQuestsInput, type SuggestDailyQuestsOutput } from "@/ai/flows/suggest-daily-quests";
-import { Brain, ChevronLeft, ChevronRight } from "lucide-react";
+import { Brain, ChevronLeft, ChevronRight, Calendar as CalendarIcon } from "lucide-react";
 import Link from 'next/link';
+import MasterCalendar from "@/components/MasterCalendar";
+import { format } from "date-fns";
 
 export default function Page() {
-  const [quests, setQuests] = useState<Quest[]>([
-    { id: 1, title: "Read a chapter of a book", xp: 25, category: "Learn" }
-  ]);
+  const [quests, setQuests] = useState<Quest[]>(() => {
+    const today = format(new Date(), 'yyyy-MM-dd');
+    return [{ id: 1, title: "Read a chapter of a book", xp: 25, category: "Learn", date: today }];
+  });
+
   const [isSuggesting, setIsSuggesting] = useState(false);
-  const [currentDate, setCurrentDate] = useState('');
-  const [shortDate, setShortDate] = useState('');
+  const [currentDate, setCurrentDate] = useState(new Date());
 
   useEffect(() => {
-    const today = new Date();
-    const dateOptions: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'long', day: 'numeric' };
-    setCurrentDate(today.toLocaleDateString('en-US', dateOptions));
-    const shortDateStr = `${today.getDate()} ${today.toLocaleDateString('en-US', { weekday: 'short' })}`;
-    setShortDate(shortDateStr);
+    // This is a good place to load quests from a DB in the future
   }, []);
+  
+  const formattedDate = format(currentDate, 'eeee, MMMM d');
+  const shortDate = format(currentDate, 'd EEE');
 
   function addQuest(text: string) {
-    setQuests(prevQuests => [{ id: Date.now(), title: text, xp: 25, category: "General" }, ...prevQuests]);
+    const today = format(new Date(), 'yyyy-MM-dd');
+    setQuests(prevQuests => [{ id: Date.now(), title: text, xp: 25, category: "General", date: today }, ...prevQuests]);
   }
 
   function deleteQuest(id: any) {
     setQuests(prevQuests => prevQuests.filter(quest => quest.id !== id));
   }
   
+  function updateQuest(id: any, newQuestData: Partial<Quest>) {
+    setQuests(prevQuests => prevQuests.map(q => q.id === id ? { ...q, ...newQuestData } : q));
+  }
+
+  function handleDateChange(direction: 'prev' | 'next') {
+    const newDate = new Date(currentDate);
+    if (direction === 'prev') {
+      newDate.setDate(newDate.getDate() - 1);
+    } else {
+      newDate.setDate(newDate.getDate() + 1);
+    }
+    setCurrentDate(newDate);
+  }
+
   async function handleSuggestQuests() {
     setIsSuggesting(true);
+    const today = format(new Date(), 'yyyy-MM-dd');
     try {
       const input: SuggestDailyQuestsInput = {
         pastProgress: "User has completed some basic quests and is on a 7-day streak.",
@@ -42,7 +60,7 @@ export default function Page() {
         questCategories: ["Learn", "Fitness", "Social", "Creative", "Chores"]
       };
       const suggestedQuests: SuggestDailyQuestsOutput = await suggestDailyQuests(input);
-      const newQuests: Quest[] = suggestedQuests.map(q => ({ ...q, id: Math.random() * 1000000 }));
+      const newQuests: Quest[] = suggestedQuests.map(q => ({ ...q, id: Math.random() * 1000000, date: today }));
       setQuests(prevQuests => [...newQuests, ...prevQuests]);
     } catch (error) {
       console.error("Failed to suggest quests:", error);
@@ -52,12 +70,15 @@ export default function Page() {
     }
   }
 
+  const questsForCurrentDate = quests.filter(q => q.date === format(currentDate, 'yyyy-MM-dd'));
+
   return (
     <main className="max-w-2xl mx-auto">
       <div className="mt-2">
         <Toolbar onSuggest={handleSuggestQuests} isSuggesting={isSuggesting} />
 
-        <div className="flex justify-end pr-2 -mt-3 mb-4">
+        <div className="flex justify-between items-center pr-2 -mt-3 mb-4">
+          <MasterCalendar quests={quests} />
           <div className="xp-coin">7</div>
         </div>
 
@@ -65,9 +86,9 @@ export default function Page() {
         <StatCards />
 
         <div className="flex justify-center items-center gap-4 text-lg font-semibold mb-4">
-          <div className="glass w-10 h-10 flex justify-center items-center cursor-pointer hover:bg-white/20 transition-colors"><ChevronLeft /></div>
-          {currentDate}
-          <div className="glass w-10 h-10 flex justify-center items-center cursor-pointer hover:bg-white/20 transition-colors"><ChevronRight /></div>
+          <div onClick={() => handleDateChange('prev')} className="glass w-10 h-10 flex justify-center items-center cursor-pointer hover:bg-white/20 transition-colors"><ChevronLeft /></div>
+          {formattedDate}
+          <div onClick={() => handleDateChange('next')} className="glass w-10 h-10 flex justify-center items-center cursor-pointer hover:bg-white/20 transition-colors"><ChevronRight /></div>
         </div>
         
         <h3 className="text-lg text-white/90 mb-3">{shortDate}</h3>
@@ -79,7 +100,7 @@ export default function Page() {
           </div>
         }
 
-        <QuestList quests={quests} onDelete={deleteQuest} />
+        <QuestList quests={questsForCurrentDate} onDelete={deleteQuest} onUpdateQuest={updateQuest} />
       </div>
     </main>
   );
