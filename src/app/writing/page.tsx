@@ -1,0 +1,161 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Plus, Trash2, File, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Textarea } from '@/components/ui/textarea';
+import Link from 'next/link';
+
+type NotePage = {
+  id: number;
+  content: string;
+};
+
+export default function WritingPage() {
+  const [pages, setPages] = useState<NotePage[]>([]);
+  const [activePageIndex, setActivePageIndex] = useState(0);
+
+  // Load pages from localStorage on initial render
+  useEffect(() => {
+    try {
+      const savedPages = localStorage.getItem('dasterdly-notes');
+      if (savedPages) {
+        const parsedPages = JSON.parse(savedPages);
+        if (Array.isArray(parsedPages) && parsedPages.length > 0) {
+          setPages(parsedPages);
+        } else {
+          // If no valid pages, start with one blank page
+          setPages([{ id: Date.now(), content: '' }]);
+        }
+      } else {
+        setPages([{ id: Date.now(), content: '' }]);
+      }
+    } catch (error) {
+      console.error('Failed to load notes from localStorage', error);
+      // Start with a blank slate if loading fails
+      setPages([{ id: Date.now(), content: '' }]);
+    }
+  }, []);
+
+  // Auto-save pages to localStorage whenever they change
+  useEffect(() => {
+    // Don't save the initial empty state
+    if (pages.length === 0 || (pages.length === 1 && pages[0].content === '')) {
+      return;
+    }
+    try {
+      localStorage.setItem('dasterdly-notes', JSON.stringify(pages));
+    } catch (error) {
+      console.error('Failed to save notes to localStorage', error);
+    }
+  }, [pages]);
+  
+  const handleContentChange = (content: string) => {
+    const newPages = [...pages];
+    newPages[activePageIndex] = { ...newPages[activePageIndex], content };
+    setPages(newPages);
+  };
+
+  const addPage = () => {
+    const newPage: NotePage = { id: Date.now(), content: '' };
+    setPages([...pages, newPage]);
+    setActivePageIndex(pages.length);
+  };
+
+  const deletePage = (index: number) => {
+    if (pages.length <= 1) {
+      // Don't delete the last page, just clear it
+      setPages([{ id: Date.now(), content: '' }]);
+      setActivePageIndex(0);
+      return;
+    }
+    const newPages = pages.filter((_, i) => i !== index);
+    setPages(newPages);
+    // Adjust active page index if necessary
+    if (activePageIndex >= index) {
+      setActivePageIndex(Math.max(0, activePageIndex - 1));
+    }
+  };
+  
+  const navigatePage = (direction: 'prev' | 'next') => {
+    if (direction === 'prev' && activePageIndex > 0) {
+      setActivePageIndex(activePageIndex - 1);
+    } else if (direction === 'next' && activePageIndex < pages.length - 1) {
+      setActivePageIndex(activePageIndex + 1);
+    }
+  };
+
+  const activePage = pages[activePageIndex];
+
+  return (
+    <main className="max-w-4xl mx-auto p-4">
+      <div className="flex justify-between items-center mb-6">
+        <Link href="/">
+          <Button variant="ghost" className="text-white hover:bg-white/10">
+            <ChevronLeft className="w-5 h-5 mr-2" /> Back to Quests
+          </Button>
+        </Link>
+        <h1 className="text-3xl font-bold text-pink-200">Writing Mode</h1>
+        <div />
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        {/* Page List */}
+        <div className="md:col-span-1 glass p-4 h-fit">
+          <h2 className="text-lg font-semibold text-white/90 mb-4">Pages</h2>
+          <div className="space-y-2 max-h-96 overflow-y-auto">
+            {pages.map((page, index) => (
+              <div
+                key={page.id}
+                onClick={() => setActivePageIndex(index)}
+                className={`flex justify-between items-center p-3 rounded-lg cursor-pointer transition-colors ${
+                  activePageIndex === index ? 'bg-white/20' : 'hover:bg-white/10'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <File className="w-4 h-4 text-white/70" />
+                  <span className="text-white/90">Page {index + 1}</span>
+                </div>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    deletePage(index);
+                  }}
+                  className="p-1 rounded-full hover:bg-red-500/50 text-white/60 hover:text-white"
+                  aria-label={`Delete page ${index + 1}`}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+          <Button onClick={addPage} className="w-full mt-4 bg-white/20 hover:bg-white/30 text-white">
+            <Plus className="w-4 h-4 mr-2" />
+            New Page
+          </Button>
+        </div>
+
+        {/* Editor */}
+        <div className="md:col-span-3">
+          <div className="glass p-1">
+            <Textarea
+              value={activePage?.content || ''}
+              onChange={(e) => handleContentChange(e.target.value)}
+              placeholder="Start writing your thoughts..."
+              className="bg-transparent text-white/90 placeholder:text-white/50 w-full h-[60vh] text-lg border-none focus-visible:ring-0 focus-visible:ring-offset-0 resize-none"
+              aria-label="Note content"
+            />
+          </div>
+          <div className="flex justify-between items-center mt-4">
+            <Button onClick={() => navigatePage('prev')} disabled={activePageIndex === 0} variant="ghost" className="text-white hover:bg-white/10">
+              <ChevronLeft className="w-5 h-5 mr-2" /> Previous
+            </Button>
+            <span className="text-white/80">Page {activePageIndex + 1} of {pages.length}</span>
+            <Button onClick={() => navigatePage('next')} disabled={activePageIndex === pages.length - 1} variant="ghost" className="text-white hover:bg-white/10">
+              Next <ChevronRight className="w-5 h-5 ml-2" />
+            </Button>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}

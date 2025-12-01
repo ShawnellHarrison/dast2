@@ -7,6 +7,7 @@ import QuestList, { type Quest } from "@/components/QuestList";
 import StatCards from "@/components/StatCards";
 import { suggestDailyQuests, type SuggestDailyQuestsInput, type SuggestDailyQuestsOutput } from "@/ai/flows/suggest-daily-quests";
 import { Brain, ChevronLeft, ChevronRight } from "lucide-react";
+import Link from 'next/link';
 
 export default function Page() {
   const [quests, setQuests] = useState<Quest[]>([
