@@ -16,6 +16,8 @@ export type Quest = {
   category: string;
   date: string; // YYYY-MM-DD
   completed: boolean;
+  createdAt: Date;
+  userId: string;
 };
 
 export default function QuestList({

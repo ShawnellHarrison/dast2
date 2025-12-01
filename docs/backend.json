@@ -29,6 +29,16 @@
         "userId": {
           "type": "string",
           "description": "Reference to User. (Relationship: User 1:N Quest)"
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "The date the quest is scheduled for."
+        },
+        "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The timestamp when the quest was created."
         }
       },
       "required": [
@@ -37,7 +47,9 @@
         "xp",
         "category",
         "completed",
-        "userId"
+        "userId",
+        "date",
+        "createdAt"
       ]
     },
     "User": {

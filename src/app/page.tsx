@@ -1,57 +1,50 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Toolbar from "@/components/Toolbar";
 import QuestInput from "@/components/QuestInput";
 import QuestList, { type Quest } from "@/components/QuestList";
 import StatCards from "@/components/StatCards";
 import { suggestDailyQuests, type SuggestDailyQuestsInput, type SuggestDailyQuestsOutput } from "@/ai/flows/suggest-daily-quests";
 import { categorizeQuest } from "@/ai/flows/categorize-quest";
-import { Brain, ChevronLeft, ChevronRight, Calendar as CalendarIcon } from "lucide-react";
-import Link from 'next/link';
+import { Brain, ChevronLeft, ChevronRight } from "lucide-react";
 import MasterCalendar from "@/components/MasterCalendar";
 import { format } from "date-fns";
-
-const QUESTS_STORAGE_KEY = 'dasterdly-quests';
+import { useAuth, useUser, useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking, initiateAnonymousSignIn } from "@/firebase";
+import { collection, query, orderBy, doc, where } from "firebase/firestore";
 
 export default function Page() {
-  const [quests, setQuests] = useState<Quest[]>([]);
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [currentDate, setCurrentDate] = useState<Date | null>(null);
 
-  // Load quests from localStorage on initial render
+  const auth = useAuth();
+  const firestore = useFirestore();
+  const { user, isUserLoading } = useUser();
+
+  // Sign in user anonymously if not logged in
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      initiateAnonymousSignIn(auth);
+    }
+  }, [isUserLoading, user, auth]);
+  
+  const questsCollectionRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return collection(firestore, 'users', user.uid, 'quests');
+  }, [firestore, user]);
+
+  const questsQuery = useMemoFirebase(() => {
+    if (!questsCollectionRef) return null;
+    return query(questsCollectionRef, orderBy('createdAt', 'desc'));
+  }, [questsCollectionRef]);
+
+  const { data: quests, isLoading: questsLoading } = useCollection<Quest>(questsQuery);
+
   useEffect(() => {
     setCurrentDate(new Date());
-
-    try {
-      const savedQuests = localStorage.getItem(QUESTS_STORAGE_KEY);
-      if (savedQuests) {
-        const parsedQuests = JSON.parse(savedQuests);
-        if (Array.isArray(parsedQuests)) {
-          setQuests(parsedQuests);
-        }
-      } else {
-        // Start with a default quest if none are saved
-        const today = format(new Date(), 'yyyy-MM-dd');
-        setQuests([{ id: 1, title: "Read a chapter of a book", xp: 25, category: "Learn", date: today, completed: false }]);
-      }
-    } catch (error) {
-      console.error('Failed to load quests from localStorage', error);
-       const today = format(new Date(), 'yyyy-MM-dd');
-       setQuests([{ id: 1, title: "Read a chapter of a book", xp: 25, category: "Learn", date: today, completed: false }]);
-    }
   }, []);
 
-  // Save quests to localStorage whenever they change
-  useEffect(() => {
-    try {
-      localStorage.setItem(QUESTS_STORAGE_KEY, JSON.stringify(quests));
-    } catch (error) {
-      console.error('Failed to save quests to localStorage', error);
-    }
-  }, [quests]);
-  
-  if (!currentDate) {
+  if (isUserLoading || !currentDate || !user) {
     return (
       <main className="max-w-2xl mx-auto flex items-center justify-center h-screen">
         <div className="flex items-center justify-center gap-3 text-white/80 my-4 p-4 glass">
@@ -65,27 +58,46 @@ export default function Page() {
   const shortDate = format(currentDate, 'd EEE');
 
   async function addQuest(text: string) {
+    if (!questsCollectionRef) return;
     const today = format(currentDate, 'yyyy-MM-dd');
-    const newQuestId = Date.now();
-    const newQuest: Quest = { id: newQuestId, title: text, xp: 25, category: "...", date: today, completed: false };
+    const newQuest: Omit<Quest, 'id'> = { 
+      title: text, 
+      xp: 25, 
+      category: "...", 
+      date: today, 
+      completed: false,
+      createdAt: new Date(),
+      userId: user!.uid
+    };
     
-    setQuests(prevQuests => [newQuest, ...prevQuests]);
+    const newDocRef = await addDocumentNonBlocking(questsCollectionRef, newQuest);
+    const newQuestId = newDocRef.id;
 
     try {
       const { category } = await categorizeQuest({ title: text });
-      updateQuest(newQuestId, { category });
+      if (firestore) {
+         const questDocToUpdate = doc(firestore, 'users', user!.uid, 'quests', newQuestId);
+         updateDocumentNonBlocking(questDocToUpdate, { category });
+      }
     } catch (error) {
       console.error("Failed to categorize quest:", error);
-      updateQuest(newQuestId, { category: 'General' });
+       if (firestore) {
+         const questDocToUpdate = doc(firestore, 'users', user!.uid, 'quests', newQuestId);
+         updateDocumentNonBlocking(questDocToUpdate, { category: 'General' });
+      }
     }
   }
 
   function deleteQuest(id: any) {
-    setQuests(prevQuests => prevQuests.filter(quest => quest.id !== id));
+    if (!firestore || !user) return;
+    const questDocRef = doc(firestore, 'users', user.uid, 'quests', id);
+    deleteDocumentNonBlocking(questDocRef);
   }
   
   function updateQuest(id: any, newQuestData: Partial<Quest>) {
-    setQuests(prevQuests => prevQuests.map(q => q.id === id ? { ...q, ...newQuestData } : q));
+     if (!firestore || !user) return;
+     const questDocRef = doc(firestore, 'users', user.uid, 'quests', id);
+     updateDocumentNonBlocking(questDocRef, newQuestData);
   }
 
   function handleDateChange(direction: 'prev' | 'next') {
@@ -99,6 +111,7 @@ export default function Page() {
   }
 
   async function handleSuggestQuests() {
+    if (!questsCollectionRef) return;
     setIsSuggesting(true);
     const today = format(currentDate, 'yyyy-MM-dd');
     try {
@@ -108,17 +121,26 @@ export default function Page() {
         questCategories: ["Learn", "Fitness", "Social", "Creative", "Chores"]
       };
       const suggestedQuests: SuggestDailyQuestsOutput = await suggestDailyQuests(input);
-      const newQuests: Quest[] = suggestedQuests.map((q, i) => ({ ...q, id: Date.now() + i, date: today, completed: false }));
-      setQuests(prevQuests => [...newQuests, ...prevQuests]);
+      
+      for(const q of suggestedQuests) {
+          const newQuest: Omit<Quest, 'id'> = {
+            ...q,
+            date: today, 
+            completed: false,
+            createdAt: new Date(),
+            userId: user!.uid
+          }
+          await addDocumentNonBlocking(questsCollectionRef, newQuest);
+      }
+      
     } catch (error) {
       console.error("Failed to suggest quests:", error);
-      // In a real app, we would show a toast notification here.
     } finally {
       setIsSuggesting(false);
     }
   }
 
-  const questsForCurrentDate = quests.filter(q => q.date === format(currentDate, 'yyyy-MM-dd'));
+  const questsForCurrentDate = quests ? quests.filter(q => q.date === format(currentDate, 'yyyy-MM-dd')) : [];
 
   return (
     <main className="max-w-2xl mx-auto">
@@ -126,7 +148,7 @@ export default function Page() {
         <Toolbar onSuggest={handleSuggestQuests} isSuggesting={isSuggesting} />
 
         <div className="flex justify-between items-center pr-2 -mt-3 mb-4">
-          <MasterCalendar quests={quests} />
+          <MasterCalendar quests={quests || []} />
           <div className="xp-coin">7</div>
         </div>
 
@@ -141,10 +163,10 @@ export default function Page() {
         
         <h3 className="text-lg text-white/90 mb-3">{shortDate}</h3>
 
-        {isSuggesting && 
+        {(isSuggesting || questsLoading) && 
           <div className="flex items-center justify-center gap-3 text-white/80 my-4 p-4 glass">
             <Brain className="w-5 h-5 animate-spin" />
-            <span>Dasterdly is thinking of new quests...</span>
+            <span>{isSuggesting ? 'Dasterdly is thinking of new quests...' : 'Loading quests...'}</span>
           </div>
         }
 
