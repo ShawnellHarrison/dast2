@@ -28,6 +28,10 @@ export default function Page() {
   function addQuest(text: string) {
     setQuests(prevQuests => [{ id: Date.now(), title: text, xp: 25, category: "General" }, ...prevQuests]);
   }
+
+  function deleteQuest(id: any) {
+    setQuests(prevQuests => prevQuests.filter(quest => quest.id !== id));
+  }
   
   async function handleSuggestQuests() {
     setIsSuggesting(true);
@@ -75,7 +79,7 @@ export default function Page() {
           </div>
         }
 
-        <QuestList quests={quests} />
+        <QuestList quests={quests} onDelete={deleteQuest} />
       </div>
     </main>
   );
