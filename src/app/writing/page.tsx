@@ -14,13 +14,13 @@ type NotePage = {
   content: string;
 };
 
-function UpgradeNotice() {
+function UpgradeNotice({ title, message }: { title: string; message: string; }) {
   return (
     <div className="glass p-8 text-center max-w-md mx-auto">
       <Lock className="w-12 h-12 mx-auto text-white/50 mb-4" />
-      <h3 className="text-xl font-semibold text-white/80">Upgrade to Pro to Use Writing Mode</h3>
+      <h3 className="text-xl font-semibold text-white/80">{title}</h3>
       <p className="text-white/60 mt-2 mb-6">
-        Unlock your full potential with Dasterdly Pro to get access to exclusive features like this one.
+        {message}
       </p>
       <Link href="/pro">
         <Button className="bg-pink-500 hover:bg-pink-600">
@@ -135,7 +135,10 @@ export default function WritingPage() {
         <div />
       </div>
 
-      {!hasAccess ? <UpgradeNotice /> : (
+      {!hasAccess ? <UpgradeNotice 
+        title="Upgrade to Pro to Use Writing Mode"
+        message="Unlock your full potential with Dasterdly Pro to get access to exclusive features like this one."
+      /> : (
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
           {/* Page List */}
           <div className="md:col-span-1 glass p-4 h-fit">
