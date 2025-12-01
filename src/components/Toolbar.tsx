@@ -18,10 +18,11 @@ export default function Toolbar({ onSuggest, isSuggesting }: { onSuggest: () => 
         >
           <Brain className={`w-7 h-7 ${isSuggesting ? 'animate-spin' : ''}`} />
         </button>
-
-        <div className="relative icon-bubble">
-          <ShoppingCart className="w-7 h-7" />
-        </div>
+        <Link href="/shopping">
+            <div className="relative icon-bubble">
+                <ShoppingCart className="w-7 h-7" />
+            </div>
+        </Link>
         
         <Link href="/writing">
           <div className="icon-bubble">
