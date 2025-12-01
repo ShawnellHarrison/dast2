@@ -109,7 +109,8 @@
   "auth": {
     "providers": [
       "password",
-      "anonymous"
+      "anonymous",
+      "google.com"
     ]
   },
   "firestore": {
@@ -154,5 +155,3 @@
     "reasoning": "The Firestore structure is designed to optimize for authorization independence, clarity, and scalability, aligning with the core principles of secure Firestore design. The design uses path-based ownership for `Quests` which are owned by `Users`. This approach eliminates the need for complex `get()` calls in security rules. This ensures that authorization checks are straightforward and efficient.\n\nThe design supports the required QAPs by:\n\n1.  **Path-Based Ownership:** Using `/users/{userId}/quests/{questId}` clearly establishes ownership, simplifying security rules for `list` operations. Rules can easily filter quests based on the requesting user's ID, ensuring only authorized quests are returned.\n"
   }
 }
-
-    

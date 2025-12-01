@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/firebase';
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { useToast } from '@/hooks/use-toast';
 
 const signUpSchema = z.object({
@@ -27,6 +27,14 @@ const signInSchema = z.object({
 
 type SignUpFormValues = z.infer<typeof signUpSchema>;
 type SignInFormValues = z.infer<typeof signInSchema>;
+
+function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
+    return (
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 488 512" {...props}>
+            <path d="M488 261.8C488 403.3 391.1 504 248 504 110.8 504 0 393.2 0 256S110.8 8 248 8c66.8 0 126 23.4 172.9 61.9l-76.2 76.2C327.3 113.8 290.8 96 248 96c-88.8 0-160.1 72.1-160.1 160.1s71.3 160.1 160.1 160.1c98.2 0 135-70.4 140.8-106.9H248v-85.3h236.1c2.3 12.7 3.9 26.9 3.9 41.4z" />
+        </svg>
+    );
+}
 
 export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
@@ -75,6 +83,30 @@ export default function LoginPage() {
       setIsLoading(false);
     }
   };
+  
+  const handleGoogleSignIn = async () => {
+    setIsLoading(true);
+    try {
+      const provider = new GoogleAuthProvider();
+      await signInWithPopup(auth, provider);
+      router.push('/');
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Google Sign-in failed.',
+        description: error.message,
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const googleButton = (
+    <Button variant="outline" className="w-full text-black bg-white hover:bg-gray-100 my-4" onClick={handleGoogleSignIn} disabled={isLoading}>
+        <GoogleIcon className="mr-2 -ml-1 w-4 h-4" />
+        Sign in with Google
+    </Button>
+  );
 
   return (
     <main className="max-w-md mx-auto p-4 flex items-center justify-center min-h-screen">
@@ -90,6 +122,15 @@ export default function LoginPage() {
               <CardDescription className="text-white/70">Sign in to continue your journey.</CardDescription>
             </CardHeader>
             <CardContent>
+              {googleButton}
+              <div className="relative my-4">
+                  <div className="absolute inset-0 flex items-center">
+                      <span className="w-full border-t border-white/20"></span>
+                  </div>
+                  <div className="relative flex justify-center text-xs uppercase">
+                      <span className="bg-white/5 px-2 text-white/70">Or continue with</span>
+                  </div>
+              </div>
               <form onSubmit={signInForm.handleSubmit(handleSignIn)} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="email-signin">Email</Label>
@@ -115,6 +156,15 @@ export default function LoginPage() {
               <CardDescription className="text-white/70">Start your adventure with Dasterdly.</CardDescription>
             </CardHeader>
             <CardContent>
+              {googleButton}
+              <div className="relative my-4">
+                  <div className="absolute inset-0 flex items-center">
+                      <span className="w-full border-t border-white/20"></span>
+                  </div>
+                  <div className="relative flex justify-center text-xs uppercase">
+                      <span className="bg-white/5 px-2 text-white/70">Or continue with</span>
+                  </div>
+              </div>
               <form onSubmit={signUpForm.handleSubmit(handleSignUp)} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="email-signup">Email</Label>
