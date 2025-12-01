@@ -100,7 +100,7 @@ export default function Page() {
     setCurrentDate(new Date());
   }, []);
 
-  if (isUserLoading || !currentDate || !user || isUserDataLoading) {
+  if (isUserLoading || !currentDate || isUserDataLoading) {
     return (
       <main className="max-w-2xl mx-auto flex items-center justify-center h-screen">
         <div className="flex items-center justify-center gap-3 text-white/80 my-4 p-4 glass">
@@ -125,6 +125,11 @@ export default function Page() {
     } catch (error) {
       console.error("Failed to check for food item:", error);
       // Continue to add as a regular quest if AI fails
+    }
+    
+    if (!user) {
+      alert("You must be logged in to add a quest.");
+      return;
     }
 
     if (!questsCollectionRef || !user) return;
@@ -191,6 +196,10 @@ export default function Page() {
   }
 
   async function handleSuggestQuests() {
+    if (!user) {
+      alert("You must be logged in to get suggestions.");
+      return;
+    }
     if (!questsCollectionRef || !user) return;
     setIsSuggesting(true);
     const today = format(currentDate, 'yyyy-MM-dd');
@@ -259,7 +268,7 @@ export default function Page() {
 
         <div className="flex justify-between items-center pr-2 -mt-3 mb-4">
           <MasterCalendar quests={quests || []} />
-          <div className="xp-coin">7</div>
+          <div className="xp-coin">{userData?.daysActive || 1}</div>
         </div>
 
         <QuestInput onAdd={addQuest} />

@@ -1,8 +1,20 @@
+
 "use client";
-import { Brain, FileText, ShoppingCart, Star } from "lucide-react";
+import { Brain, FileText, ShoppingCart, Star, LogOut, LogIn } from "lucide-react";
 import Link from "next/link";
+import { useAuth, useUser } from "@/firebase";
+import { signOut } from "firebase/auth";
 
 export default function Toolbar({ onSuggest, isSuggesting }: { onSuggest: () => void; isSuggesting: boolean; }) {
+  const { user, isUserLoading } = useUser();
+  const auth = useAuth();
+
+  const handleSignOut = () => {
+    if (auth) {
+      signOut(auth);
+    }
+  };
+  
   return (
     <div className="flex justify-between items-center mb-6 mt-2 animate-pulseSoft">
       <Link href="/">
@@ -35,6 +47,24 @@ export default function Toolbar({ onSuggest, isSuggesting }: { onSuggest: () => 
                 <Star className="w-7 h-7" />
             </div>
         </Link>
+        
+        {!isUserLoading && (
+          user ? (
+            <button
+              onClick={handleSignOut}
+              className="icon-bubble"
+              aria-label="Sign out"
+            >
+              <LogOut className="w-7 h-7" />
+            </button>
+          ) : (
+            <Link href="/login">
+              <div className="icon-bubble">
+                <LogIn className="w-7 h-7" />
+              </div>
+            </Link>
+          )
+        )}
       </div>
     </div>
   );
