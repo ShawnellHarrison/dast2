@@ -21,7 +21,7 @@ const tiers = [
     name: 'Monthly',
     price: '$9.99',
     priceSuffix: '/ month',
-    priceId: process.env.STRIPE_PRICE_ID_MONTHLY || '',
+    priceId: process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_MONTHLY || '',
     features: [
       'Unlimited Quests',
       'AI Quest Suggestions',
@@ -34,7 +34,7 @@ const tiers = [
     name: 'Yearly',
     price: '$99.99',
     priceSuffix: '/ year',
-    priceId: process.env.STRIPE_PRICE_ID_YEARLY || '',
+    priceId: process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_YEARLY || '',
     features: [
       'All Monthly features',
       'Save 20% with yearly plan',
