@@ -7,15 +7,28 @@ import QuestList, { type Quest } from "@/components/QuestList";
 import StatCards from "@/components/StatCards";
 import { suggestDailyQuests, type SuggestDailyQuestsInput, type SuggestDailyQuestsOutput } from "@/ai/flows/suggest-daily-quests";
 import { categorizeQuest } from "@/ai/flows/categorize-quest";
+import { isFoodItem } from "@/ai/flows/is-food-item";
 import { Brain, ChevronLeft, ChevronRight } from "lucide-react";
 import MasterCalendar from "@/components/MasterCalendar";
 import { format } from "date-fns";
 import { useAuth, useUser, useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking, initiateAnonymousSignIn } from "@/firebase";
 import { collection, query, orderBy, doc, where } from "firebase/firestore";
+import { ConfirmationDialog } from "@/components/ConfirmationDialog";
+
+const SHOPPING_LIST_STORAGE_KEY = 'dasterdly-shopping-list';
+
+type ShoppingItem = {
+  id: number;
+  name: string;
+  category: string;
+  completed: boolean;
+};
+
 
 export default function Page() {
   const [isSuggesting, setIsSuggesting] = useState(false);
   const [currentDate, setCurrentDate] = useState<Date | null>(null);
+  const [foodItemPrompt, setFoodItemPrompt] = useState<{ open: boolean; itemName: string }>({ open: false, itemName: '' });
 
   const auth = useAuth();
   const firestore = useFirestore();
@@ -58,6 +71,19 @@ export default function Page() {
   const shortDate = format(currentDate, 'd EEE');
 
   async function addQuest(text: string) {
+    // First, check if it's a food item.
+    try {
+      const { isFood, itemName } = await isFoodItem({ text });
+      if (isFood) {
+        setFoodItemPrompt({ open: true, itemName });
+        // Don't create a quest, let the user decide.
+        return;
+      }
+    } catch (error) {
+      console.error("Failed to check for food item:", error);
+      // Continue to add as a regular quest if AI fails
+    }
+
     if (!questsCollectionRef) return;
     const today = format(currentDate, 'yyyy-MM-dd');
     const newQuest: Omit<Quest, 'id'> = { 
@@ -140,10 +166,41 @@ export default function Page() {
     }
   }
 
+  const handleAddFoodToShoppingList = () => {
+    const itemName = foodItemPrompt.itemName;
+    if (!itemName) return;
+
+    try {
+      const savedItems = localStorage.getItem(SHOPPING_LIST_STORAGE_KEY);
+      const items: ShoppingItem[] = savedItems ? JSON.parse(savedItems) : [];
+      const newItem: ShoppingItem = {
+        id: Date.now(),
+        name: itemName,
+        category: 'Uncategorized', // Will be categorized on shopping page
+        completed: false,
+      };
+      const updatedItems = [newItem, ...items];
+      localStorage.setItem(SHOPPING_LIST_STORAGE_KEY, JSON.stringify(updatedItems));
+    } catch (error) {
+      console.error('Failed to add to shopping list:', error);
+    }
+    
+    setFoodItemPrompt({ open: false, itemName: '' });
+  };
+
   const questsForCurrentDate = quests ? quests.filter(q => q.date === format(currentDate, 'yyyy-MM-dd')) : [];
 
   return (
     <main className="max-w-2xl mx-auto">
+      <ConfirmationDialog
+        open={foodItemPrompt.open}
+        onOpenChange={(open) => setFoodItemPrompt({ ...foodItemPrompt, open })}
+        onConfirm={handleAddFoodToShoppingList}
+        title="Add to Shopping List?"
+        description={`It looks like "${foodItemPrompt.itemName}" is a grocery item. Would you like to add it to your shopping list?`}
+        confirmText="Add to List"
+        cancelText="No, Thanks"
+      />
       <div className="mt-2">
         <Toolbar onSuggest={handleSuggestQuests} isSuggesting={isSuggesting} />
 
