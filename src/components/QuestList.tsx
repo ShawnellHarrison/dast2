@@ -1,4 +1,4 @@
-import { Check, Trash2, Calendar as CalendarIcon } from 'lucide-react';
+import { Check, Trash2, Calendar as CalendarIcon, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import {
@@ -15,6 +15,7 @@ export type Quest = {
   xp: number;
   category: string;
   date: string; // YYYY-MM-DD
+  completed: boolean;
 };
 
 export default function QuestList({
@@ -31,14 +32,24 @@ export default function QuestList({
       {quests.map((q) => (
         <div
           key={q.id}
-          className="glass p-5 flex justify-between items-center group"
+          className={cn(
+            "glass p-5 flex justify-between items-center group transition-all",
+            q.completed && "opacity-50"
+          )}
         >
           <div>
             <div className="flex gap-2 items-center">
               <div className="xp-badge">+{q.xp} XP</div>
-              <span className="text-blue-300 text-sm">{q.category}</span>
+              {q.category === '...' ? (
+                <div className="flex items-center gap-1 text-sm text-blue-300 animate-pulse">
+                  <Sparkles className="w-4 h-4" />
+                  <span>Categorizing...</span>
+                </div>
+              ) : (
+                <span className="text-blue-300 text-sm">{q.category}</span>
+              )}
             </div>
-            <p className="mt-2 text-lg">{q.title}</p>
+            <p className={cn("mt-2 text-lg", q.completed && "line-through")}>{q.title}</p>
             <div className="flex items-center text-sm text-white/70 mt-1">
               <Popover>
                 <PopoverTrigger asChild>
@@ -78,7 +89,13 @@ export default function QuestList({
               <Trash2 className="w-6 h-6" />
             </button>
             <button
-              className="w-12 h-12 bg-green-500/80 rounded-full flex items-center justify-center border-2 border-green-300/50 hover:bg-green-500 transition-all active:scale-95"
+              onClick={() => onUpdateQuest(q.id, { completed: !q.completed })}
+              className={cn(
+                "w-12 h-12 rounded-full flex items-center justify-center border-2 transition-all active:scale-95",
+                q.completed
+                  ? "bg-gray-500/80 border-gray-300/50 hover:bg-gray-500"
+                  : "bg-green-500/80 border-green-300/50 hover:bg-green-500"
+              )}
               aria-label={`Complete quest: ${q.title}`}
             >
               <Check className="w-7 h-7" />

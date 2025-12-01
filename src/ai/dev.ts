@@ -3,3 +3,4 @@ config();
 
 import '@/ai/flows/suggest-daily-quests.ts';
 import '@/ai/flows/categorize-shopping-item.ts';
+import '@/ai/flows/categorize-quest.ts';

@@ -6,6 +6,7 @@ import QuestInput from "@/components/QuestInput";
 import QuestList, { type Quest } from "@/components/QuestList";
 import StatCards from "@/components/StatCards";
 import { suggestDailyQuests, type SuggestDailyQuestsInput, type SuggestDailyQuestsOutput } from "@/ai/flows/suggest-daily-quests";
+import { categorizeQuest } from "@/ai/flows/categorize-quest";
 import { Brain, ChevronLeft, ChevronRight, Calendar as CalendarIcon } from "lucide-react";
 import Link from 'next/link';
 import MasterCalendar from "@/components/MasterCalendar";
@@ -14,7 +15,7 @@ import { format } from "date-fns";
 export default function Page() {
   const [quests, setQuests] = useState<Quest[]>(() => {
     const today = format(new Date(), 'yyyy-MM-dd');
-    return [{ id: 1, title: "Read a chapter of a book", xp: 25, category: "Learn", date: today }];
+    return [{ id: 1, title: "Read a chapter of a book", xp: 25, category: "Learn", date: today, completed: false }];
   });
 
   const [isSuggesting, setIsSuggesting] = useState(false);
@@ -27,9 +28,20 @@ export default function Page() {
   const formattedDate = format(currentDate, 'eeee, MMMM d');
   const shortDate = format(currentDate, 'd EEE');
 
-  function addQuest(text: string) {
+  async function addQuest(text: string) {
     const today = format(new Date(), 'yyyy-MM-dd');
-    setQuests(prevQuests => [{ id: Date.now(), title: text, xp: 25, category: "General", date: today }, ...prevQuests]);
+    const newQuestId = Date.now();
+    const newQuest: Quest = { id: newQuestId, title: text, xp: 25, category: "...", date: today, completed: false };
+    
+    setQuests(prevQuests => [newQuest, ...prevQuests]);
+
+    try {
+      const { category } = await categorizeQuest({ title: text });
+      updateQuest(newQuestId, { category });
+    } catch (error) {
+      console.error("Failed to categorize quest:", error);
+      updateQuest(newQuestId, { category: 'General' });
+    }
   }
 
   function deleteQuest(id: any) {
@@ -60,7 +72,7 @@ export default function Page() {
         questCategories: ["Learn", "Fitness", "Social", "Creative", "Chores"]
       };
       const suggestedQuests: SuggestDailyQuestsOutput = await suggestDailyQuests(input);
-      const newQuests: Quest[] = suggestedQuests.map(q => ({ ...q, id: Math.random() * 1000000, date: today }));
+      const newQuests: Quest[] = suggestedQuests.map(q => ({ ...q, id: Math.random() * 1000000, date: today, completed: false }));
       setQuests(prevQuests => [...newQuests, ...prevQuests]);
     } catch (error) {
       console.error("Failed to suggest quests:", error);
