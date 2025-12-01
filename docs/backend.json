@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "Quest": {
@@ -36,9 +37,9 @@
           "description": "The date the quest is scheduled for."
         },
         "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "The timestamp when the quest was created."
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the quest was created."
         },
         "details": {
           "type": "string",
@@ -66,6 +67,14 @@
           "type": "string",
           "description": "Unique identifier for the User entity."
         },
+        "email": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "email",
+          "description": "The user's email address."
+        },
         "level": {
           "type": "number",
           "description": "The user's current level."
@@ -77,13 +86,23 @@
         "daysActive": {
           "type": "number",
           "description": "The number of days the user has been active in the application (current streak)."
+        },
+        "isPro": {
+          "type": "boolean",
+          "description": "Indicates if the user has a Pro subscription."
+        },
+        "trialEnds": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the user's Pro trial ends."
         }
       },
       "required": [
         "id",
         "level",
         "experiencePoints",
-        "daysActive"
+        "daysActive",
+        "isPro"
       ]
     }
   },
@@ -135,3 +154,5 @@
     "reasoning": "The Firestore structure is designed to optimize for authorization independence, clarity, and scalability, aligning with the core principles of secure Firestore design. The design uses path-based ownership for `Quests` which are owned by `Users`. This approach eliminates the need for complex `get()` calls in security rules. This ensures that authorization checks are straightforward and efficient.\n\nThe design supports the required QAPs by:\n\n1.  **Path-Based Ownership:** Using `/users/{userId}/quests/{questId}` clearly establishes ownership, simplifying security rules for `list` operations. Rules can easily filter quests based on the requesting user's ID, ensuring only authorized quests are returned.\n"
   }
 }
+
+    

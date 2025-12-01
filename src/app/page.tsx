@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
@@ -11,10 +12,11 @@ import { isFoodItem } from "@/ai/flows/is-food-item";
 import { Brain, ChevronLeft, ChevronRight } from "lucide-react";
 import MasterCalendar from "@/components/MasterCalendar";
 import { format } from "date-fns";
-import { useAuth, useUser, useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase";
+import { useAuth, useUser, useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking, setDocumentNonBlocking, useDoc } from "@/firebase";
 import { initiateAnonymousSignIn } from "@/firebase/non-blocking-login";
 import { collection, query, orderBy, doc, where } from "firebase/firestore";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
+import type { User as DasterdlyUser } from "@/types/user";
 
 const SHOPPING_LIST_STORAGE_KEY = 'dasterdly-shopping-list';
 
@@ -34,6 +36,13 @@ export default function Page() {
   const auth = useAuth();
   const firestore = useFirestore();
   const { user, isUserLoading } = useUser();
+  
+  const userDocRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, 'users', user.uid);
+  }, [firestore, user]);
+  
+  const { data: userData, isLoading: isUserDataLoading } = useDoc<DasterdlyUser>(userDocRef);
 
   // Sign in user anonymously if not logged in
   useEffect(() => {
@@ -42,6 +51,22 @@ export default function Page() {
     }
   }, [isUserLoading, user, auth]);
   
+  // Create user document if it doesn't exist
+  useEffect(() => {
+    if (userDocRef && !isUserDataLoading && !userData) {
+      const newUser: DasterdlyUser = {
+        id: user!.uid,
+        email: user!.email || null,
+        level: 1,
+        experiencePoints: 0,
+        daysActive: 1,
+        isPro: false,
+        trialEnds: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+      };
+      setDocumentNonBlocking(userDocRef, newUser, { merge: false });
+    }
+  }, [userDocRef, isUserDataLoading, userData, user]);
+
   const questsCollectionRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return collection(firestore, 'users', user.uid, 'quests');
@@ -58,7 +83,7 @@ export default function Page() {
     setCurrentDate(new Date());
   }, []);
 
-  if (isUserLoading || !currentDate || !user) {
+  if (isUserLoading || !currentDate || !user || isUserDataLoading) {
     return (
       <main className="max-w-2xl mx-auto flex items-center justify-center h-screen">
         <div className="flex items-center justify-center gap-3 text-white/80 my-4 p-4 glass">
