@@ -17,10 +17,12 @@ const QUESTS_STORAGE_KEY = 'dasterdly-quests';
 export default function Page() {
   const [quests, setQuests] = useState<Quest[]>([]);
   const [isSuggesting, setIsSuggesting] = useState(false);
-  const [currentDate, setCurrentDate] = useState(new Date());
+  const [currentDate, setCurrentDate] = useState<Date | null>(null);
 
   // Load quests from localStorage on initial render
   useEffect(() => {
+    setCurrentDate(new Date());
+
     try {
       const savedQuests = localStorage.getItem(QUESTS_STORAGE_KEY);
       if (savedQuests) {
@@ -49,6 +51,16 @@ export default function Page() {
     }
   }, [quests]);
   
+  if (!currentDate) {
+    return (
+      <main className="max-w-2xl mx-auto flex items-center justify-center h-screen">
+        <div className="flex items-center justify-center gap-3 text-white/80 my-4 p-4 glass">
+          <span>Loading...</span>
+        </div>
+      </main>
+    );
+  }
+
   const formattedDate = format(currentDate, 'eeee, MMMM d');
   const shortDate = format(currentDate, 'd EEE');
 
