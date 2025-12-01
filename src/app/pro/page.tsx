@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { ChevronLeft, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { loadStripe } from '@stripe/stripe-js';
+import { useUser } from '@/firebase';
 
 // It's best to load Stripe outside of a component's render to avoid
 // recreating the Stripe object on every render.
@@ -47,8 +48,15 @@ const tiers = [
 export default function ProPage() {
   const [selectedTier, setSelectedTier] = useState('Yearly');
   const [isLoading, setIsLoading] = useState(false);
+  const { user } = useUser();
 
   const handleSubscription = async (priceId: string) => {
+    if (!user || !user.email) {
+      // You might want to prompt the user to log in or add an email
+      console.error("User not logged in or has no email.");
+      return;
+    }
+
     setIsLoading(true);
     try {
       const response = await fetch('/api/stripe/checkout', {
@@ -58,7 +66,7 @@ export default function ProPage() {
         },
         body: JSON.stringify({
           priceId: priceId,
-          email: 'test-user@example.com', // Replace with dynamic user email when auth is added
+          email: user.email,
         }),
       });
 
@@ -133,7 +141,7 @@ export default function ProPage() {
 
             <Button
               onClick={() => handleSubscription(tier.priceId)}
-              disabled={isLoading}
+              disabled={isLoading || !user}
               className={cn(
                 "w-full text-lg py-6 rounded-xl transition-all",
                 selectedTier === tier.name
