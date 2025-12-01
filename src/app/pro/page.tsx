@@ -19,6 +19,7 @@ const tiers = [
     name: 'Monthly',
     price: '$9.99',
     priceSuffix: '/ month',
+    priceId: process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_MONTHLY || '',
     features: [
       'Unlimited Quests',
       'AI Quest Suggestions',
@@ -31,6 +32,7 @@ const tiers = [
     name: 'Yearly',
     price: '$99.99',
     priceSuffix: '/ year',
+    priceId: process.env.NEXT_PUBLIC_STRIPE_PRICE_ID_YEARLY || '',
     features: [
       'All Monthly features',
       'Save 20% with yearly plan',
@@ -46,15 +48,35 @@ export default function ProPage() {
   const [selectedTier, setSelectedTier] = useState('Yearly');
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubscription = async (tierName: string) => {
+  const handleSubscription = async (priceId: string) => {
     setIsLoading(true);
-    console.log(`Subscribing to ${tierName}`);
-    // Here you would typically make a call to your backend to create a
-    // Stripe Checkout session. Since we don't have a backend, we will
-    // simulate this.
-    setTimeout(() => {
-        setIsLoading(false);
-    }, 2000);
+    try {
+      const response = await fetch('/api/stripe/checkout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          priceId: priceId,
+          email: 'test-user@example.com', // Replace with dynamic user email when auth is added
+        }),
+      });
+
+      const { url, error } = await response.json();
+
+      if (error) {
+        throw new Error(error);
+      }
+
+      if (url) {
+        window.location.href = url;
+      }
+    } catch (error) {
+      console.error('Subscription error:', error);
+      // Here you would show a toast to the user
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -110,7 +132,7 @@ export default function ProPage() {
             </ul>
 
             <Button
-              onClick={() => handleSubscription(tier.name)}
+              onClick={() => handleSubscription(tier.priceId)}
               disabled={isLoading}
               className={cn(
                 "w-full text-lg py-6 rounded-xl transition-all",
