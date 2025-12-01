@@ -1,0 +1,121 @@
+{
+  "entities": {
+    "Quest": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Quest",
+      "type": "object",
+      "description": "Represents a quest or task that a user can undertake within the Dasterdly application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Quest entity."
+        },
+        "title": {
+          "type": "string",
+          "description": "The title or description of the quest."
+        },
+        "xp": {
+          "type": "number",
+          "description": "The amount of experience points (XP) awarded upon completion of the quest."
+        },
+        "category": {
+          "type": "string",
+          "description": "The category or type of the quest (e.g., Learn, General, Daily)."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Indicates whether the quest has been completed by the user."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Quest)"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "xp",
+        "category",
+        "completed",
+        "userId"
+      ]
+    },
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the Dasterdly application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "level": {
+          "type": "number",
+          "description": "The user's current level."
+        },
+        "experiencePoints": {
+          "type": "number",
+          "description": "The user's total experience points (XP)."
+        },
+        "daysActive": {
+          "type": "number",
+          "description": "The number of days the user has been active in the application (current streak)."
+        }
+      },
+      "required": [
+        "id",
+        "level",
+        "experiencePoints",
+        "daysActive"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profile data. Each document represents a user in the application.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/quests/{questId}",
+        "definition": {
+          "entityName": "Quest",
+          "schema": {
+            "$ref": "#/backend/entities/Quest"
+          },
+          "description": "Stores quests for each user. Enforces path-based ownership.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            },
+            {
+              "name": "questId",
+              "description": "The unique identifier for the quest."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to optimize for authorization independence, clarity, and scalability, aligning with the core principles of secure Firestore design. The design uses path-based ownership for `Quests` which are owned by `Users`. This approach eliminates the need for complex `get()` calls in security rules. This ensures that authorization checks are straightforward and efficient.\n\nThe design supports the required QAPs by:\n\n1.  **Path-Based Ownership:** Using `/users/{userId}/quests/{questId}` clearly establishes ownership, simplifying security rules for `list` operations. Rules can easily filter quests based on the requesting user's ID, ensuring only authorized quests are returned.\n"
+  }
+}

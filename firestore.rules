@@ -1,0 +1,135 @@
+/**
+ * # Firestore Security Rules
+ *
+ * ## Core Philosophy
+ * This ruleset enforces a strict user-ownership model. All user-generated data,
+ * such as quests, is nested directly under that user's document. This ensures
+ * that users can only ever access their own information, providing strong data
+ * isolation by default.
+ *
+ * ## Data Structure
+ * The data is organized hierarchically to reflect ownership:
+ * - `/users/{userId}`: Stores the core profile for a specific user.
+ * - `/users/{userId}/quests/{questId}`: A subcollection containing all quests
+ *   owned by the user.
+ *
+ * ## Key Security Decisions
+ * - **No User Listing**: It is impossible to query the top-level `/users`
+ *   collection. This prevents directory scraping and protects user privacy.
+ * - **Strict Ownership**: All access to a user's data tree (`/users/{userId}`
+ *   and all subcollections) is restricted to the authenticated user whose UID
+ *   matches the `{userId}` in the path.
+ * - **Self-Creation**: A new user can create their own profile document
+ *   (`/users/{userId}`) as long as the document ID matches their authentication UID.
+ *
+ * ## Denormalization for Authorization
+ * The structure `/users/{userId}/quests/{questId}` uses the path itself as the
+ * primary source of truth for authorization. This is highly performant as it
+ * avoids extra database `get()` calls to check for ownership. We also enforce
+ * that any internal `userId` field on a quest document matches the `userId` in
+ * the path to maintain relational integrity.
+ *
+ * ## Structural Segregation
+ * This ruleset uses separate collections to enforce security boundaries. A user's
+ * private quests are stored in a subcollection under their own user document,
+ * naturally segregating them from any other user's data.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ----------------------------------------------------------------------
+    // Helper Functions
+    // ----------------------------------------------------------------------
+
+    /**
+     * Checks if the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the requesting user's UID matches the provided userId.
+     * This is the primary function for enforcing data ownership.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * Checks for ownership on an existing document. Used for safe updates
+     * and deletes to prevent operations on non-existent documents.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * Validates required relational fields on User document creation.
+     * Ensures the document's internal `id` matches the document's path ID.
+     */
+    function isValidNewUser(userId) {
+      return request.resource.data.id == userId;
+    }
+
+    /**
+     * Ensures critical relational fields on a User document cannot be changed.
+     */
+    function isImmutableUserId() {
+      return request.resource.data.id == resource.data.id;
+    }
+
+    /**
+     * Validates required relational fields on Quest document creation.
+     * Ensures the quest's internal `userId` is correctly set to the owner.
+     */
+    function isValidNewQuest(userId) {
+      return request.resource.data.userId == userId;
+    }
+    
+    /**
+     * Ensures critical relational fields on a Quest document cannot be changed.
+     */
+    function isImmutableQuestFields() {
+      return request.resource.data.userId == resource.data.userId;
+    }
+
+    // ----------------------------------------------------------------------
+    // Collection Rules
+    // ----------------------------------------------------------------------
+
+    /**
+     * @description Controls access to a user's own profile document.
+     * @path        /users/{userId}
+     * @allow       (create) A new user creating their own profile document.
+     *              (get, update, delete) The user accessing their own document.
+     * @deny        (list) Any user trying to list all user documents.
+     *              (get) A user trying to read another user's profile.
+     * @principle   Restricts access to a user's own data tree and allows self-setup.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidNewUser(userId);
+      allow update: if isExistingOwner(userId) && isImmutableUserId();
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Controls access to a user's private list of quests.
+     * @path        /users/{userId}/quests/{questId}
+     * @allow       (create, get, list, update, delete) A user managing their own quests.
+     * @deny        (get, list) A user trying to access another user's quests.
+     *              (create) A user trying to create a quest for someone else.
+     * @principle   Enforces strict path-based ownership for all subcollection data.
+     */
+    match /users/{userId}/quests/{questId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidNewQuest(userId);
+      allow update: if isExistingOwner(userId) && isImmutableQuestFields();
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+}
