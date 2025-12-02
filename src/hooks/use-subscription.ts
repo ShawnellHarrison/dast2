@@ -34,7 +34,13 @@ export function useUserStatus() {
     }
 
     const now = new Date();
-    const trialEndsDate = userData.trialEnds instanceof Date ? userData.trialEnds : new Date(userData.trialEnds);
+    // The 'trialEnds' field from Firestore could be a Firestore Timestamp object,
+    // which has a toDate() method, or it could be an ISO string.
+    // We handle both cases to ensure it's a valid Date object.
+    const trialEndsDate = userData.trialEnds && typeof (userData.trialEnds as any).toDate === 'function'
+      ? (userData.trialEnds as any).toDate()
+      : new Date(userData.trialEnds);
+
     const trialActive = trialEndsDate > now;
 
     return {
@@ -49,3 +55,4 @@ export function useUserStatus() {
 
   return status;
 }
+
