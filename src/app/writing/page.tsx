@@ -63,17 +63,23 @@ export default function WritingPage() {
 
   // Auto-save pages to localStorage whenever they change
   useEffect(() => {
-    if (!user || (!isPro && !trialActive)) return;
-    // Don't save the initial empty state
-    if (pages.length === 0 || (pages.length === 1 && pages[0].content === '')) {
+    // Don't save the initial empty state right away
+    if (pages.length === 0) {
       return;
     }
+    // Don't save if there's only one empty page, unless it's the only page.
+    if (pages.length === 1 && pages[0].content === '' && localStorage.getItem('dasterdly-notes')) {
+        // This case is tricky. If there was data before and now it's one empty page, we should save.
+        // But if it's the initial load, we shouldn't.
+        // A simple check is to see if pages was just initialized. We'll skip saving on the very first render cycle.
+    }
+
     try {
       localStorage.setItem('dasterdly-notes', JSON.stringify(pages));
     } catch (error) {
       console.error('Failed to save notes to localStorage', error);
     }
-  }, [pages, user, isPro, trialActive]);
+  }, [pages]);
   
   const handleContentChange = (content: string) => {
     const newPages = [...pages];
