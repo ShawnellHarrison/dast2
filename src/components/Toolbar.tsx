@@ -1,17 +1,27 @@
 
 "use client";
+import { useState, useEffect } from 'react';
 import { Brain, FileText, ShoppingCart, Star, LogOut, LogIn } from "lucide-react";
 import Link from "next/link";
 import { useAuth, useUser } from "@/firebase";
 import { signOut } from "firebase/auth";
+import { useRouter } from 'next/navigation';
 
 export default function Toolbar({ onSuggest, isSuggesting }: { onSuggest: () => void; isSuggesting: boolean; }) {
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
+  const router = useRouter();
+  const [hasMounted, setHasMounted] = useState(false);
+
+  useEffect(() => {
+    setHasMounted(true);
+  }, []);
 
   const handleSignOut = () => {
     if (auth) {
-      signOut(auth);
+      signOut(auth).then(() => {
+        router.push('/login');
+      });
     }
   };
   
@@ -48,7 +58,7 @@ export default function Toolbar({ onSuggest, isSuggesting }: { onSuggest: () => 
             </div>
         </Link>
         
-        {!isUserLoading && (
+        {hasMounted && !isUserLoading && (
           user ? (
             <button
               onClick={handleSignOut}
