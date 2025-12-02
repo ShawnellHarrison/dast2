@@ -2,6 +2,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import { useRouter } from 'next/navigation';
 import Toolbar from "@/components/Toolbar";
 import QuestInput from "@/components/QuestInput";
 import QuestList, { type Quest } from "@/components/QuestList";
@@ -13,7 +14,6 @@ import { Brain, ChevronLeft, ChevronRight } from "lucide-react";
 import MasterCalendar from "@/components/MasterCalendar";
 import { format } from "date-fns";
 import { useAuth, useUser, useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking, setDocumentNonBlocking, useDoc } from "@/firebase";
-import { initiateAnonymousSignIn } from "@/firebase/non-blocking-login";
 import { collection, query, orderBy, doc, where, increment } from "firebase/firestore";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import type { User as DasterdlyUser } from "@/types/user";
@@ -36,6 +36,7 @@ export default function Page() {
   const auth = useAuth();
   const firestore = useFirestore();
   const { user, isUserLoading } = useUser();
+  const router = useRouter();
   
   const userDocRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -61,19 +62,19 @@ export default function Page() {
   }, [userData, userDocRef]);
 
 
-  // Sign in user anonymously if not logged in
+  // Redirect to login if not authenticated
   useEffect(() => {
-    if (!isUserLoading && !user && auth) {
-      initiateAnonymousSignIn(auth);
+    if (!isUserLoading && !user) {
+      router.push('/login');
     }
-  }, [isUserLoading, user, auth]);
+  }, [isUserLoading, user, router]);
   
   // Create user document if it doesn't exist
   useEffect(() => {
-    if (userDocRef && !isUserDataLoading && !userData) {
+    if (userDocRef && !isUserDataLoading && !userData && user) {
       const newUser: DasterdlyUser = {
-        id: user!.uid,
-        email: user!.email || null,
+        id: user.uid,
+        email: user.email || null,
         level: 1,
         experiencePoints: 0,
         daysActive: 1,
@@ -100,7 +101,8 @@ export default function Page() {
     setCurrentDate(new Date());
   }, []);
 
-  if (isUserLoading || !currentDate || isUserDataLoading) {
+  // Show loading state while waiting for user, user data, or date
+  if (isUserLoading || !user || !currentDate || isUserDataLoading) {
     return (
       <main className="max-w-2xl mx-auto flex items-center justify-center h-screen">
         <div className="flex items-center justify-center gap-3 text-white/80 my-4 p-4 glass">
@@ -127,11 +129,6 @@ export default function Page() {
       // Continue to add as a regular quest if AI fails
     }
     
-    if (!user) {
-      alert("You must be logged in to add a quest.");
-      return;
-    }
-
     if (!questsCollectionRef || !user) return;
     const today = format(currentDate, 'yyyy-MM-dd');
     const newQuest: Omit<Quest, 'id' | 'createdAt'> = { 
@@ -174,14 +171,15 @@ export default function Page() {
      const questDocRef = doc(firestore, 'users', user.uid, 'quests', id);
      updateDocumentNonBlocking(questDocRef, newQuestData);
 
-     // If quest is being marked as complete, update user XP
-     if (newQuestData.completed) {
-        const quest = quests?.find(q => q.id === id);
-        if (quest) {
-            updateDocumentNonBlocking(userDocRef, {
-                experiencePoints: increment(quest.xp)
-            });
-        }
+     const quest = quests?.find(q => q.id === id);
+     if (!quest) return;
+
+     // If the 'completed' status is changing, update user XP
+     if (typeof newQuestData.completed === 'boolean') {
+        const xpChange = newQuestData.completed ? quest.xp : -quest.xp;
+        updateDocumentNonBlocking(userDocRef, {
+            experiencePoints: increment(xpChange)
+        });
      }
   }
 
