@@ -25,17 +25,16 @@ export interface UseCollectionResult<T> {
   error: FirestoreError | Error | null; // Error object, or null.
 }
 
-/* Internal implementation of Query:
-  https://github.com/firebase/firebase-js-sdk/blob/c5f08a9bc5da0d2b0207802c972d53724ccef055/packages/firestore/src/lite-api/reference.ts#L143
-*/
-export interface InternalQuery extends Query<DocumentData> {
-  _query: {
-    path: {
-      canonicalString(): string;
-      toString(): string;
-    }
-  }
+/**
+ * A type guard to check if a query object has the internal _query property.
+ * This is safer than direct access.
+ * @param q The query object to check.
+ * @returns True if the object has the internal structure of a Query.
+ */
+function isInternalQuery(q: any): q is { _query: { path: { canonicalString: () => string } } } {
+    return q && typeof q === 'object' && '_query' in q && q._query.path && typeof q._query.path.canonicalString === 'function';
 }
+
 
 /**
  * React hook to subscribe to a Firestore collection or query in real-time.
@@ -86,10 +85,16 @@ export function useCollection<T = any>(
       },
       (error: FirestoreError) => {
         // This logic extracts the path from either a ref or a query
-        const path: string =
-          memoizedTargetRefOrQuery.type === 'collection'
-            ? (memoizedTargetRefOrQuery as CollectionReference).path
-            : (memoizedTargetRefOrQuery as unknown as InternalQuery)._query.path.canonicalString()
+        let path: string;
+        if (memoizedTargetRefOrQuery.type === 'collection') {
+            path = (memoizedTargetRefOrQuery as CollectionReference).path;
+        } else if (isInternalQuery(memoizedTargetRefOrQuery)) {
+            path = memoizedTargetRefOrQuery._query.path.canonicalString();
+        } else {
+            // Fallback if the internal structure changes unexpectedly.
+            path = '[unknown path]';
+            console.warn("Could not determine path from Firestore query object for error reporting.");
+        }
 
         const contextualError = new FirestorePermissionError({
           operation: 'list',
