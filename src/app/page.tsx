@@ -68,22 +68,6 @@ export default function Page() {
       router.push('/login');
     }
   }, [isUserLoading, user, router]);
-  
-  // Create user document if it doesn't exist
-  useEffect(() => {
-    if (userDocRef && !isUserDataLoading && !userData && user) {
-      const newUser: DasterdlyUser = {
-        id: user.uid,
-        email: user.email || null,
-        level: 1,
-        experiencePoints: 0,
-        daysActive: 1,
-        isPro: false,
-        trialEnds: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-      };
-      setDocumentNonBlocking(userDocRef, newUser, { merge: false });
-    }
-  }, [userDocRef, isUserDataLoading, userData, user]);
 
   const questsCollectionRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;

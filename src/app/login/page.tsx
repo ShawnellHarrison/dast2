@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -11,9 +11,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { useAuth } from '@/firebase';
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { useAuth, useUser, useFirestore, setDocumentNonBlocking } from '@/firebase';
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, User } from 'firebase/auth';
+import { doc, getDoc } from "firebase/firestore";
 import { useToast } from '@/hooks/use-toast';
+import type { User as DasterdlyUser } from "@/types/user";
+
 
 const signUpSchema = z.object({
   email: z.string().email({ message: 'Invalid email address.' }),
@@ -40,7 +43,16 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
   const auth = useAuth();
+  const firestore = useFirestore();
+  const { user, isUserLoading } = useUser();
   const { toast } = useToast();
+
+  // Redirect if user is already logged in
+  useEffect(() => {
+    if (!isUserLoading && user) {
+      router.push('/');
+    }
+  }, [user, isUserLoading, router]);
 
   const signUpForm = useForm<SignUpFormValues>({
     resolver: zodResolver(signUpSchema),
@@ -52,10 +64,29 @@ export default function LoginPage() {
     defaultValues: { email: '', password: '' },
   });
 
+  const createUserDocument = async (user: User) => {
+    if (!firestore) return;
+    const userDocRef = doc(firestore, 'users', user.uid);
+    const userDoc = await getDoc(userDocRef);
+    if (!userDoc.exists()) {
+        const newUser: DasterdlyUser = {
+            id: user.uid,
+            email: user.email,
+            level: 1,
+            experiencePoints: 0,
+            daysActive: 1,
+            isPro: false,
+            trialEnds: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+        };
+        setDocumentNonBlocking(userDocRef, newUser, { merge: false });
+    }
+  };
+
   const handleSignUp = async (data: SignUpFormValues) => {
     setIsLoading(true);
     try {
-      await createUserWithEmailAndPassword(auth, data.email, data.password);
+      const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
+      await createUserDocument(userCredential.user);
       router.push('/');
     } catch (error: any) {
       toast({
@@ -88,7 +119,8 @@ export default function LoginPage() {
     setIsLoading(true);
     try {
       const provider = new GoogleAuthProvider();
-      await signInWithPopup(auth, provider);
+      const result = await signInWithPopup(auth, provider);
+      await createUserDocument(result.user);
       router.push('/');
     } catch (error: any) {
       toast({
@@ -107,6 +139,16 @@ export default function LoginPage() {
         Sign in with Google
     </Button>
   );
+  
+  if (isUserLoading || user) {
+    return (
+      <main className="max-w-2xl mx-auto flex items-center justify-center h-screen">
+        <div className="flex items-center justify-center gap-3 text-white/80 my-4 p-4 glass">
+          <span>Loading...</span>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="max-w-md mx-auto p-4 flex items-center justify-center min-h-screen">
